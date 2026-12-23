@@ -27,6 +27,7 @@ Sampling params (temperature/top_p) are intentionally unset; gpt-5.x
 reasoning models reject non-default values anyway.
 """
 import os
+import time
 from typing import Optional, Dict, Any, Tuple, Union
 import requests
 import logging
@@ -85,6 +86,8 @@ READ_API_KEY = os.environ.get("JINA_API_KEY", "")
 # ── Generation config ─────────────────────────────────────────────
 MAX_OUTPUT_TOKENS = int(os.environ.get("MAX_OUTPUT_TOKENS", "64000"))
 HTTP_TIMEOUT_S = int(os.environ.get("LLM_HTTP_TIMEOUT", "600"))
+MAX_RETRIES = int(os.environ.get("LLM_MAX_RETRIES", "4"))
+RETRY_BACKOFF_S = float(os.environ.get("LLM_RETRY_BACKOFF", "5"))
 
 _STAGE_CFG = {
     "clean": {"reasoning_effort": "low"},
@@ -151,14 +154,28 @@ class AIClient:
 
     def _post(self, payload: Dict[str, Any]) -> Dict[str, Any]:
         url = f"{self.base_url}/chat/completions"
-        resp = requests.post(url, headers=self._headers(), json=payload,
-                             timeout=HTTP_TIMEOUT_S)
-        if resp.status_code != 200:
-            raise Exception(
-                f"{LLM_BACKEND} chat/completions {resp.status_code}: "
-                f"{resp.text[:500]}"
-            )
-        return resp.json()
+        last_err: Exception = Exception("unreachable")
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                resp = requests.post(url, headers=self._headers(), json=payload,
+                                     timeout=HTTP_TIMEOUT_S)
+                if resp.status_code == 200:
+                    return resp.json()
+                last_err = Exception(
+                    f"{LLM_BACKEND} chat/completions {resp.status_code}: "
+                    f"{resp.text[:500]}"
+                )
+            except requests.exceptions.RequestException as e:
+                last_err = e
+            if attempt < MAX_RETRIES:
+                delay = min(RETRY_BACKOFF_S * 2 ** attempt, 60)
+                logger.warning(
+                    f"LLM call failed "
+                    f"(attempt {attempt + 1}/{MAX_RETRIES + 1}), "
+                    f"retrying in {delay:.0f}s: {last_err}"
+                )
+                time.sleep(delay)
+        raise last_err
 
     def generate(
         self,
@@ -228,13 +245,14 @@ class WebScrapingJinaTool:
                 raise Exception(f"Jina AI Reader Failed for {url}: {response.status_code}")
 
             response_dict = response.json()
+            data = response_dict.get('data', {})
 
             return {
-                'url': response_dict['data']['url'],
-                'title': response_dict['data']['title'],
-                'description': response_dict['data']['description'],
-                'content': response_dict['data']['content'],
-                'publish_time': response_dict['data'].get('publishedTime', 'unknown')
+                'url': data.get('url', url),
+                'title': data.get('title', ''),
+                'description': data.get('description', ''),
+                'content': data.get('content', ''),
+                'publish_time': data.get('publishedTime', 'unknown')
             }
 
         except Exception as e:

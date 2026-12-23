@@ -7,6 +7,16 @@ from .io_utils import load_jsonl
 from .api import call_model
 
 
+def parse_json_list(response):
+    """Parse a JSON list, tolerating trailing 'extra data' after the first value."""
+    response = response.replace("```json", "").replace("```", "")
+    try:
+        return json.loads(response)
+    except json.JSONDecodeError:
+        value, _ = json.JSONDecoder().raw_decode(response.lstrip())
+        return value
+
+
 prompt_template = """你会看到一个statement列表，你需要对其去重，并返回去重后的statement序号列表，注意：只有表达完全一致的事情时，两个statement才被认为是重复的，如果列表中没有重复的statement，则返回完整的列表。
 
 你应该返回一个List(int)，列表中的每一项是去重后留下的，不重复的statement的序号，例如：
@@ -94,7 +104,7 @@ def run(data, output_path, id_to_lang_map):
                 retries += 1
                 try:
                     response = call_model(user_prompt)
-                    deduped_idx = json.loads(response.replace("```json", "").replace("```", ""))
+                    deduped_idx = parse_json_list(response)
 
                     break
                 except Exception as e:

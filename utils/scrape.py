@@ -14,10 +14,12 @@ def scrape(citation_url):
     while retries < 3:
         result = scrape_url(citation_url)
         retries += 1
-        if 'error' in result:
-            time.sleep(1)
-        else:
+        if 'error' not in result:
             break
+        # permanent errors (billing/bad request) will never succeed on retry
+        if ': 402' in result['error'] or ': 400' in result['error']:
+            break
+        time.sleep(1)
 
     url_content = None
     if 'error' not in result:
