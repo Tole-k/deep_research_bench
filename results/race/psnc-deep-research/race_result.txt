@@ -1,0 +1,5 @@
+Comprehensiveness: 0.4478
+Insight: 0.4753
+Instruction Following: 0.4880
+Readability: 0.4775
+Overall Score: 0.4708
