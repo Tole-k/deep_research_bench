@@ -4,7 +4,7 @@
 #SBATCH --time=7-00:00:00
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=32G
-#SBATCH --partition=proxima-cpu
+#SBATCH --partition=standard
 # Target model name list
 TARGET_MODELS=("claude-3-7-sonnet-latest" "psnc-deep-research")
 
@@ -47,6 +47,7 @@ export OPENAI_API_KEY="$PSNC_API_KEY"
 export JINA_API_KEY="${JINA_API_KEY:-}"
 export FACT_MODEL="DeepSeek-V4.1-Flash"
 export RACE_MODEL="DeepSeek-V4.1-Flash"
+export CLEAN_MODEL="DeepSeek-V4.1-Flash"
 
 # Clear log file
 echo "Starting benchmark tests, log output to: $OUTPUT_LOG_FILE" > "$OUTPUT_LOG_FILE"

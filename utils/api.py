@@ -91,7 +91,7 @@ RETRY_BACKOFF_S = float(os.environ.get("LLM_RETRY_BACKOFF", "5"))
 
 _STAGE_CFG = {
     "clean": {"reasoning_effort": "low"},
-    "score": {"reasoning_effort": "medium"},
+    "score": {"reasoning_effort": "high"},
     "fact":  {"reasoning_effort": "low"},
 }
 
